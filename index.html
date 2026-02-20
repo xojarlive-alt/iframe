@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Face-to-Face Monitor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #050505;
+            --glass: rgba(255, 255, 255, 0.1);
+            --accent: #00f2fe;
+            --text: #ffffff;
+        }
+
+        * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            margin: 0; padding: 0;
+            background: var(--bg);
+            background: radial-gradient(circle at center, #1a1a2e 0%, #050505 100%);
+            height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+            color: var(--text);
+        }
+
+        .main-wrapper {
+            width: 98%;
+            height: 96vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container {
+            display: grid;
+            gap: 15px;
+            height: 100%;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+        }
+
+        /* Video Box va Glass effekti */
+        .video-box {
+            position: relative;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s ease, border-color 0.3s;
+        }
+
+        .video-box:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.2);
+        }
+
+        iframe {
+            flex-grow: 1;
+            border: none;
+            background: #000;
+            pointer-events: auto; /* Kontrollar ishlashi uchun */
+        }
+
+        .controls {
+            padding: 10px;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-url {
+            background: var(--accent);
+            border: none;
+            padding: 8px;
+            border-radius: 5px;
+            color: #000;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .input-area {
+            display: none;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            background: rgba(0,0,0,0.9);
+            padding: 15px;
+            border-radius: 10px;
+            width: 80%;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--accent);
+            background: transparent;
+            color: white;
+            border-radius: 5px;
+        }
+
+        /* --- MOBIL: FACE-TO-FACE REJIM --- */
+        @media (max-width: 850px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr;
+            }
+
+            /* Faqat 1 va 2-ekran qoladi */
+            .video-box:nth-child(n+3) { display: none; }
+
+            /* 1-ekranni 180 gradus aylantirish (Yuzma-yuz holati) */
+            #box1 {
+                transform: rotate(180deg);
+            }
+
+            /* Aylantirilgan ekranda kontrollar teskari bo'lmasligi uchun */
+            #box1 .controls {
+                transform: rotate(0deg); 
+            }
+        }
+
+        /* Animatsiyalar */
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper">
+        <div class="container" id="mainGrid"></div>
+    </div>
+
+    <script>
+        const grid = document.getElementById('mainGrid');
+
+        for (let i = 1; i <= 9; i++) {
+            const box = document.createElement('div');
+            box.className = 'video-box fade-in';
+            box.id = `box${i}`;
+            box.innerHTML = `
+                <div class="input-area" id="inputArea${i}">
+                    <input type="text" id="input${i}" placeholder="YouTube havolasi..." onkeydown="handleEnter(event, ${i})">
+                </div>
+                <iframe id="iframe${i}" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+                <div class="controls">
+                    <button class="btn-url" onclick="toggleInput(${i})">URL O'ZGARTIRISH ${i}</button>
+                    <div style="display:flex; align-items:center; gap:10px">
+                        <span style="font-size:10px">OVOZ:</span>
+                        <input type="range" min="0" max="100" value="80" oninput="setVolume(${i}, this.value)" style="height:4px">
+                    </div>
+                </div>
+            `;
+            grid.appendChild(box);
+
+            const saved = localStorage.getItem('url_' + i);
+            if (saved) updateVideo(i, saved);
+        }
+
+        function toggleInput(id) {
+            const area = document.getElementById('inputArea' + id);
+            area.style.display = (area.style.display === 'block') ? 'none' : 'block';
+            if(area.style.display === 'block') document.getElementById('input' + id).focus();
+        }
+
+        function handleEnter(e, id) {
+            if (e.key === 'Enter') {
+                updateVideo(id, e.target.value);
+                localStorage.setItem('url_' + id, e.target.value);
+                toggleInput(id);
+                e.target.value = "";
+            }
+        }
+
+        function updateVideo(id, url) {
+            const ifr = document.getElementById('iframe' + id);
+            let vId = extractID(url);
+            
+            if (vId) {
+                // YouTube API uchun ruxsatlar bilan birga yuklash
+                // mute=0 qilindi, lekin foydalanuvchi sahifani bir marta bossagina ovoz chiqadi
+                ifr.src = `https://www.youtube.com/embed/${vId}?enablejsapi=1&autoplay=1&mute=0&rel=0&controls=1`;
+            } else {
+                ifr.src = url;
+            }
+        }
+
+        function extractID(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        // YouTube API orqali ovozni boshqarish
+        function setVolume(id, vol) {
+            const ifr = document.getElementById('iframe' + id);
+            ifr.contentWindow.postMessage(JSON.stringify({
+                "event": "command",
+                "func": "setVolume",
+                "args": [vol]
+            }), "*");
+            
+            // Unmute qilish buyrug'ini ham yuboramiz
+            ifr.contentWindow.postMessage(JSON.stringify({
+                "event": "command",
+                "func": "unMute",
+                "args": []
+            }), "*");
+        }
+
+        // Ovoz chiqishi uchun brauzer foydalanuvchi harakatini talab qiladi
+        document.body.addEventListener('click', function() {
+            console.log("Audio yoqildi");
+        }, { once: true });
+    </script>
+</body>
+</html>
